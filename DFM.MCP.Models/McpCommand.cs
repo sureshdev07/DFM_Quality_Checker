@@ -10,5 +10,8 @@ namespace DFM.MCP.Models
     {
         public string CommandType { get; set; }
         public Dictionary<string, object> Parameters { get; set; } = new Dictionary<string, object>();
+
+        // 🔑 This is what we pass between UI ↔ CATIA
+        public object Payload { get; set; }
     }
 }

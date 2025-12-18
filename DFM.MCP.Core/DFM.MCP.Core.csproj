@@ -41,7 +41,6 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="Class1.cs" />
     <Compile Include="IMcpCommandHandler.cs" />
     <Compile Include="McpCommandRouter.cs" />
     <Compile Include="PingCommandHandler.cs" />

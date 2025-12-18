@@ -11,6 +11,23 @@
             <TextBlock Text="DFM MCP - Phase 1" FontSize="18" Margin="0,0,0,12"/>
             <Button Content="PING MCP" Width="140" Height="32" Click="Ping_Click"/>
             <Button Content="CONNECT CATIA" Margin="0,10,0,0" Width="140" Height="32" Click="ConnectCatia_Click"/>
+            <Button Content="CHECK WALL THICKNESS"
+            Width="200"
+            Height="32"
+            Margin="0,10,0,0"
+            Click="RunWallThickness_Click"/>
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                <Button Content="◀ Previous"
+            Width="100"
+            Margin="0,0,8,0"
+            Click="Previous_Click"/>
+
+                <Button Content="Next ▶"
+            Width="100"
+            Click="Next_Click"/>
+            </StackPanel>
+
+
             <TextBlock x:Name="ResultText" Margin="0,12,0,0" FontSize="14"/>
         </StackPanel>
     </Grid>
