@@ -15,6 +15,11 @@ namespace DFM.MCP.UI
         private readonly McpCommandRouter _router;
         private List<DfmResultItem> _wallIssues = new List<DfmResultItem>();
         private int _currentIssueIndex = -1;
+        private string _activeMode = "WALL";
+        private List<DfmResultItem> _holeIssues = new List<DfmResultItem>();
+        private int _currentHoleIndex = -1;
+
+
 
 
         public MainWindow()
@@ -25,6 +30,7 @@ namespace DFM.MCP.UI
         new PingCommandHandler(),
         new ConnectCatiaCommandHandler(),
         new RunWallThicknessCommandHandler(),
+        new RunHoleDiameterCommandHandler(),
         new HighlightIssueCommandHandler()   // ✅ added
     });
         }
@@ -79,44 +85,87 @@ namespace DFM.MCP.UI
 
         private void HighlightCurrentIssue()
         {
+            if (_activeMode == "HOLE")
+            {
+                if (_currentHoleIndex < 0 || _currentHoleIndex >= _holeIssues.Count)
+                    return;
+
+                var issue = _holeIssues[_currentHoleIndex];
+
+                _router.Route(new McpCommand { CommandType = "HIGHLIGHT_ISSUE", Payload = issue });
+
+                ResultText.Text = $"Hole Issue {_currentHoleIndex + 1}/{_holeIssues.Count}: {issue.Message}";
+                return;
+            }
+
+            // Default WALL
             if (_currentIssueIndex < 0 || _currentIssueIndex >= _wallIssues.Count)
                 return;
 
-            var issue = _wallIssues[_currentIssueIndex];
+            var wallIssue = _wallIssues[_currentIssueIndex];
 
-            _router.Route(new McpCommand
-            {
-                CommandType = "HIGHLIGHT_ISSUE",
-                Payload = issue
-            });
+            _router.Route(new McpCommand { CommandType = "HIGHLIGHT_ISSUE", Payload = wallIssue });
 
-            ResultText.Text =
-                $"Issue {_currentIssueIndex + 1}/{_wallIssues.Count}: {issue.Message}";
+            ResultText.Text = $"Wall Issue {_currentIssueIndex + 1}/{_wallIssues.Count}: {wallIssue.Message}";
         }
+
 
 
 
         private void Next_Click(object sender, RoutedEventArgs e)
         {
+            if (_activeMode == "HOLE")
+            {
+                if (_holeIssues.Count == 0) return;
+                _currentHoleIndex = (_currentHoleIndex + 1) % _holeIssues.Count;
+                HighlightCurrentIssue();
+                return;
+            }
+
             if (_wallIssues.Count == 0) return;
-
-            _currentIssueIndex++;
-            if (_currentIssueIndex >= _wallIssues.Count)
-                _currentIssueIndex = 0;
-
+            _currentIssueIndex = (_currentIssueIndex + 1) % _wallIssues.Count;
             HighlightCurrentIssue();
         }
+
 
         private void Previous_Click(object sender, RoutedEventArgs e)
         {
+            if (_activeMode == "HOLE")
+            {
+                if (_holeIssues.Count == 0) return;
+                _currentHoleIndex--;
+                if (_currentHoleIndex < 0) _currentHoleIndex = _holeIssues.Count - 1;
+                HighlightCurrentIssue();
+                return;
+            }
+
             if (_wallIssues.Count == 0) return;
-
             _currentIssueIndex--;
-            if (_currentIssueIndex < 0)
-                _currentIssueIndex = _wallIssues.Count - 1;
-
+            if (_currentIssueIndex < 0) _currentIssueIndex = _wallIssues.Count - 1;
             HighlightCurrentIssue();
         }
+
+        private void RunHoleDiameter_Click(object sender, RoutedEventArgs e)
+        {
+            var result = _router.Route(new McpCommand
+            {
+                CommandType = "RUN_HOLE_DIAMETER"
+            });
+
+            if (!result.Success)
+            {
+                ResultText.Text = $"❌ {result.Message}";
+                return;
+            }
+
+            _holeIssues = result.Data as List<DfmResultItem> ?? new List<DfmResultItem>();
+            _currentHoleIndex = _holeIssues.Count > 0 ? 0 : -1;
+            _activeMode = "HOLE";
+
+            ResultText.Text = $"Hole Diameter Issues: {_holeIssues.Count}";
+            HighlightCurrentIssue();
+        }
+
 
 
     }

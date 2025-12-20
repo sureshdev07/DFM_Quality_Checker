@@ -16,6 +16,12 @@
             Height="32"
             Margin="0,10,0,0"
             Click="RunWallThickness_Click"/>
+            <Button Content="CHECK HOLE DIAMETER"
+        Width="200"
+        Height="32"
+        Margin="0,10,0,0"
+        Click="RunHoleDiameter_Click"/>
+
             <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                 <Button Content="◀ Previous"
             Width="100"
