@@ -21,6 +21,27 @@
         Height="32"
         Margin="0,10,0,0"
         Click="RunHoleDiameter_Click"/>
+            <Button Content="CHECK HOLE L/D"
+        Width="200"
+        Height="30"
+        Margin="0,10,0,0"
+        Click="RunHoleLdRatio_Click"/>
+
+            <TextBox x:Name="PromptTextBox"
+         Margin="0,10,0,0"
+         Height="28"
+         Width="300"
+         HorizontalAlignment="Left"
+         Text="Check drilling issues (hole dia and L/D)" />
+
+            <Button Content="RUN PROMPT"
+        Margin="0,6,0,0"
+        Width="150"
+        Height="28"
+        HorizontalAlignment="Left"
+        Click="RunPrompt_Click"/>
+
+
 
             <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                 <Button Content="◀ Previous"

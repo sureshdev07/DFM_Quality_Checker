@@ -95,6 +95,10 @@
     <None Include="App.config" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\DFM.MCP.Analysis\DFM.MCP.Analysis.csproj">
+      <Project>{e546f83f-70cb-4f44-a4a7-e94c87443561}</Project>
+      <Name>DFM.MCP.Analysis</Name>
+    </ProjectReference>
     <ProjectReference Include="..\DFM.MCP.Catia\DFM.MCP.Catia.csproj">
       <Project>{11904be0-a97f-4e94-a316-0235e9ecc8fb}</Project>
       <Name>DFM.MCP.Catia</Name>

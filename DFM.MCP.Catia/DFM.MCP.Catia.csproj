@@ -46,8 +46,10 @@
     <Compile Include="ConnectCatiaCommandHandler.cs" />
     <Compile Include="HighlightIssueCommandHandler.cs" />
     <Compile Include="HoleDiameterAnalyzer.cs" />
+    <Compile Include="HoleLdRatioAnalyzer.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="RunHoleDiameterCommandHandler.cs" />
+    <Compile Include="RunHoleLdRatioCommandHandler.cs" />
     <Compile Include="RunWallThicknessCommandHandler.cs" />
     <Compile Include="WallThicknessAnalyzer.cs" />
   </ItemGroup>
