@@ -13,7 +13,8 @@ namespace DFM.MCP.Models
         public string Severity { get; set; }
         public string Message { get; set; }
 
-        // 🔑 CATIA object identity (safe to pass across layers)
-        public string CatiaObjectId { get; set; }
+        // 🔑 Phase-2 core
+        public string TargetType { get; set; }   // Pad / Pocket / Face
+        public string TargetName { get; set; }   // "Pad.8"
     }
 }

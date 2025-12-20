@@ -101,7 +101,8 @@ namespace DFM.MCP.Catia
                 RuleName = "WallThickness",
                 Severity = severity,
                 Message = $"Pad thickness {length:F2} mm is below minimum {MinThickness:F2} mm",
-                CatiaObjectId = pad.get_Name()
+                TargetType = "Pad",
+                TargetName = pad.get_Name()
 
             });
         }
