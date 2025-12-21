@@ -44,6 +44,7 @@
     <Compile Include="CatiaConnector.cs" />
     <Compile Include="CatiaHighlighter.cs" />
     <Compile Include="ConnectCatiaCommandHandler.cs" />
+    <Compile Include="HighlightAllIssuesCommandHandler.cs" />
     <Compile Include="HighlightIssueCommandHandler.cs" />
     <Compile Include="HoleDiameterAnalyzer.cs" />
     <Compile Include="HoleLdRatioAnalyzer.cs" />

@@ -48,7 +48,8 @@ namespace DFM.MCP.UI
                 new RunWallThicknessCommandHandler(),
                 new RunHoleDiameterCommandHandler(),
                 new RunHoleLdRatioCommandHandler(),
-                new HighlightIssueCommandHandler()
+                new HighlightIssueCommandHandler(),
+                new HighlightAllIssuesCommandHandler()
             });
         }
 
@@ -92,8 +93,10 @@ namespace DFM.MCP.UI
             }
 
             ApplyResult(plan.CommandToExecute.CommandType, result);
+            HighlightAllCurrentIssues();
             UpdateResultTextWithInsights();
-            HighlightCurrentIssue();
+
+            //HighlightCurrentIssue();
 
             PromptTextBox.Clear();
         }
@@ -173,31 +176,54 @@ namespace DFM.MCP.UI
                     sb.AppendLine($"• {s}");
             }
 
-            if (activeIssues.Count > 0 && idx >= 0 && idx < activeIssues.Count)
+            if (activeIssues.Count > 0)
             {
-                sb.AppendLine($"\nIssue {idx + 1}/{activeIssues.Count}:");
-                sb.AppendLine(activeIssues[idx].Message);
+                sb.AppendLine();
+                sb.AppendLine("Violations:");
+                foreach (var issue in activeIssues.Take(5))
+                    sb.AppendLine($"• {issue.Message}");
             }
+
+
+            //if (activeIssues.Count > 0 && idx >= 0 && idx < activeIssues.Count)
+            //{
+            //    sb.AppendLine($"\nIssue {idx + 1}/{activeIssues.Count}:");
+            //    sb.AppendLine(activeIssues[idx].Message);
+            //}
 
             ResponseTextBox.Text = sb.ToString();
 
         }
 
         // ================= HIGHLIGHT =================
-        private void HighlightCurrentIssue()
+        //private void HighlightCurrentIssue()
+        //{
+        //    var issues = GetActiveIssues();
+        //    var idx = GetActiveIndex();
+
+        //    if (issues.Count == 0 || idx < 0 || idx >= issues.Count)
+        //        return;
+
+        //    _router.Route(new McpCommand
+        //    {
+        //        CommandType = "HIGHLIGHT_ISSUE",
+        //        Payload = issues[idx]
+        //    });
+        //}
+
+        private void HighlightAllIssues()
         {
             var issues = GetActiveIssues();
-            var idx = GetActiveIndex();
-
-            if (issues.Count == 0 || idx < 0 || idx >= issues.Count)
+            if (issues == null || issues.Count == 0)
                 return;
 
             _router.Route(new McpCommand
             {
-                CommandType = "HIGHLIGHT_ISSUE",
-                Payload = issues[idx]
+                CommandType = "HIGHLIGHT_ALL_ISSUES",
+                Payload = issues
             });
         }
+
 
         // ================= HELPERS =================
         private List<DfmResultItem> GetActiveIssues()
@@ -231,5 +257,18 @@ namespace DFM.MCP.UI
         {
             this.WindowState = WindowState.Minimized;
         }
+
+        private void HighlightAllCurrentIssues()
+        {
+            var issues = GetActiveIssues();
+            if (issues.Count == 0) return;
+
+            _router.Route(new McpCommand
+            {
+                CommandType = "HIGHLIGHT_ALL_ISSUES",
+                Payload = issues
+            });
+        }
+
     }
 }
