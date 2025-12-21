@@ -86,9 +86,11 @@ namespace DFM.MCP.UI
 
             // 🔒 BUSY START
             SetBusyState(true);
+            AppendLine("[DFM] Working... analyzing and highlighting issues. Please wait.");
 
             McpResult result = null;
 
+            // 1️⃣ Run analysis in background
             await Task.Run(() =>
             {
                 result = _router.Route(plan.CommandToExecute);
@@ -101,20 +103,29 @@ namespace DFM.MCP.UI
                 return;
             }
 
+            // 2️⃣ Store results (no UI update yet)
             ApplyResult(plan.CommandToExecute.CommandType, result);
-            UpdateResultTextWithInsights();
 
-            // 🔴 CATIA highlighting is ALSO part of work
-            await Task.Run(() =>
+            // 3️⃣ Highlight ALL issues (UI thread – CATIA COM safe)
+            await Dispatcher.InvokeAsync(() =>
             {
                 HighlightAllIssues();
             });
 
-            // 🔓 BUSY END (ONLY NOW)
+            // 4️⃣ Now everything is REALLY done
+            AppendLine("[DFM] Highlighting completed.");
+
+            // 5️⃣ Show final report
+            UpdateResultTextWithInsights();
+
+            // 🔓 BUSY END
             SetBusyState(false);
 
             PromptTextBox.Clear();
         }
+
+
+
 
 
 
@@ -231,8 +242,6 @@ namespace DFM.MCP.UI
         private void HighlightAllIssues()
         {
             var issues = GetActiveIssues();
-            if (issues.Count == 0)
-                return;
 
             foreach (var issue in issues)
             {
@@ -243,6 +252,7 @@ namespace DFM.MCP.UI
                 });
             }
         }
+
 
 
 
@@ -296,8 +306,7 @@ namespace DFM.MCP.UI
             RunButton.IsEnabled = !isBusy;
             PromptTextBox.IsEnabled = !isBusy;
 
-            if (isBusy)
-                AppendLine("[DFM] Running analysis...");
+            Mouse.OverrideCursor = isBusy ? Cursors.Wait : null;
         }
 
 
