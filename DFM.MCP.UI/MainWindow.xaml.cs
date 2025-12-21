@@ -2,6 +2,7 @@
 using System.Linq;
 using System.Text;
 using System.Windows;
+using System.Windows.Input;
 using DFM.MCP.Analysis;
 using DFM.MCP.Catia;
 using DFM.MCP.Core;
@@ -13,31 +14,29 @@ namespace DFM.MCP.UI
     {
         private readonly McpCommandRouter _router;
 
-        // WALL
+        // ================= WALL =================
         private List<DfmResultItem> _wallIssues = new List<DfmResultItem>();
         private int _currentIssueIndex = -1;
 
-        // HOLE DIAMETER
+        // ================= HOLE DIAMETER =================
         private List<DfmResultItem> _holeIssues = new List<DfmResultItem>();
         private int _currentHoleIndex = -1;
 
-        // HOLE L/D
+        // ================= HOLE L/D =================
         private List<DfmResultItem> _holeLdIssues = new List<DfmResultItem>();
         private int _currentHoleLdIndex = -1;
 
+        // ================= PROMPT =================
         private readonly PromptSession _promptSession = new PromptSession();
         private readonly PromptToCommandPlanner _promptPlanner = new PromptToCommandPlanner();
 
-
-        // Active mode
+        // ================= MODE =================
         private string _activeMode = "WALL"; // WALL / HOLE / HOLE_LD
 
-        // Insight Engine (AI Brain - deterministic)
+        // ================= INSIGHT ENGINE =================
         private readonly DfmInsightEngine _insightEngine = new DfmInsightEngine();
 
-        private readonly PromptToCommandPlanner _planner = new PromptToCommandPlanner();
-
-
+        // ===================================================
         public MainWindow()
         {
             InitializeComponent();
@@ -53,170 +52,91 @@ namespace DFM.MCP.UI
             });
         }
 
-        private void Ping_Click(object sender, RoutedEventArgs e)
+        // ================= WINDOW CHROME =================
+        private void TitleBar_MouseDown(object sender, MouseButtonEventArgs e)
         {
-            var result = _router.Route(new McpCommand { CommandType = "PING" });
-
-            ResultText.Text = result.Success
-                ? $"✅ {result.Message}"
-                : $"❌ {result.Message}";
+            if (e.ChangedButton == MouseButton.Left)
+                DragMove();
         }
 
-        private void ConnectCatia_Click(object sender, RoutedEventArgs e)
+        private void Close_Click(object sender, RoutedEventArgs e)
         {
-            var result = _router.Route(new McpCommand { CommandType = "CONNECT_CATIA" });
-
-            ResultText.Text = result.Success
-                ? $"✅ {result.Message}"
-                : $"❌ {result.Message}";
+            Close();
         }
 
-        private void RunWallThickness_Click(object sender, RoutedEventArgs e)
+        // ================= PROMPT ENTRY =================
+        private void RunButton_Click(object sender, RoutedEventArgs e)
         {
-            var result = _router.Route(new McpCommand { CommandType = "RUN_WALL_THICKNESS" });
+            var userText = PromptTextBox.Text.Trim();
+            if (string.IsNullOrWhiteSpace(userText))
+                return;
+
+            AppendLine($"> {userText}");
+
+            var plan = _promptPlanner.HandleUserText(userText, _promptSession);
+            AppendLine($"[DFM] {plan.ReplyText}");
+
+            if (plan.CommandToExecute == null)
+            {
+                PromptTextBox.Clear();
+                return;
+            }
+
+            var result = _router.Route(plan.CommandToExecute);
 
             if (!result.Success)
             {
-                ResultText.Text = $"❌ {result.Message}";
+                AppendLine($"[ERROR] {result.Message}");
+                PromptTextBox.Clear();
                 return;
             }
 
-            _wallIssues = result.Data as List<DfmResultItem> ?? new List<DfmResultItem>();
-            _currentIssueIndex = _wallIssues.Count > 0 ? 0 : -1;
-            _activeMode = "WALL";
-
-            HighlightCurrentIssue();
+            ApplyResult(plan.CommandToExecute.CommandType, result);
             UpdateResultTextWithInsights();
-        }
-
-        private void RunHoleDiameter_Click(object sender, RoutedEventArgs e)
-        {
-            var result = _router.Route(new McpCommand { CommandType = "RUN_HOLE_DIAMETER" });
-
-            if (!result.Success)
-            {
-                ResultText.Text = $"❌ {result.Message}";
-                return;
-            }
-
-            _holeIssues = result.Data as List<DfmResultItem> ?? new List<DfmResultItem>();
-            _currentHoleIndex = _holeIssues.Count > 0 ? 0 : -1;
-            _activeMode = "HOLE";
-
             HighlightCurrentIssue();
-            UpdateResultTextWithInsights();
+
+            PromptTextBox.Clear();
         }
 
-        private void RunHoleLdRatio_Click(object sender, RoutedEventArgs e)
+        // ================= OUTPUT HELPERS =================
+        private void AppendLine(string text)
         {
-            var result = _router.Route(new McpCommand { CommandType = "RUN_HOLE_LD_RATIO" });
+            ResponseTextBox.AppendText(text + "\n");
+            ResponseTextBox.ScrollToEnd();
 
-            if (!result.Success)
+        }
+
+        // ================= RESULT STORAGE =================
+        private void ApplyResult(string commandType, McpResult result)
+        {
+            var issues = result.Data as List<DfmResultItem> ?? new List<DfmResultItem>();
+
+            if (commandType == "RUN_WALL_THICKNESS")
             {
-                ResultText.Text = $"❌ {result.Message}";
+                _wallIssues = issues;
+                _currentIssueIndex = _wallIssues.Count > 0 ? 0 : -1;
+                _activeMode = "WALL";
                 return;
             }
 
-            _holeLdIssues = result.Data as List<DfmResultItem> ?? new List<DfmResultItem>();
-            _currentHoleLdIndex = _holeLdIssues.Count > 0 ? 0 : -1;
-            _activeMode = "HOLE_LD";
-
-            HighlightCurrentIssue();
-            UpdateResultTextWithInsights();
-        }
-
-        private void Next_Click(object sender, RoutedEventArgs e)
-        {
-            if (_activeMode == "HOLE")
+            if (commandType == "RUN_HOLE_DIAMETER")
             {
-                if (_holeIssues.Count == 0) return;
-                _currentHoleIndex = (_currentHoleIndex + 1) % _holeIssues.Count;
-                HighlightCurrentIssue();
+                _holeIssues = issues;
+                _currentHoleIndex = _holeIssues.Count > 0 ? 0 : -1;
+                _activeMode = "HOLE";
                 return;
             }
 
-            if (_activeMode == "HOLE_LD")
+            if (commandType == "RUN_HOLE_LD_RATIO")
             {
-                if (_holeLdIssues.Count == 0) return;
-                _currentHoleLdIndex = (_currentHoleLdIndex + 1) % _holeLdIssues.Count;
-                HighlightCurrentIssue();
+                _holeLdIssues = issues;
+                _currentHoleLdIndex = _holeLdIssues.Count > 0 ? 0 : -1;
+                _activeMode = "HOLE_LD";
                 return;
             }
-
-            // ✅ WALL
-            if (_wallIssues.Count == 0) return;
-            _currentIssueIndex = (_currentIssueIndex + 1) % _wallIssues.Count;
-            HighlightCurrentIssue();
         }
 
-
-        private void Previous_Click(object sender, RoutedEventArgs e)
-        {
-            if (_activeMode == "HOLE")
-            {
-                if (_holeIssues.Count == 0) return;
-                _currentHoleIndex--;
-                if (_currentHoleIndex < 0) _currentHoleIndex = _holeIssues.Count - 1;
-                HighlightCurrentIssue();
-                return;
-            }
-
-            if (_activeMode == "HOLE_LD")
-            {
-                if (_holeLdIssues.Count == 0) return;
-                _currentHoleLdIndex--;
-                if (_currentHoleLdIndex < 0) _currentHoleLdIndex = _holeLdIssues.Count - 1;
-                HighlightCurrentIssue();
-                return;
-            }
-
-            // ✅ WALL
-            if (_wallIssues.Count == 0) return;
-            _currentIssueIndex--;
-            if (_currentIssueIndex < 0) _currentIssueIndex = _wallIssues.Count - 1;
-            HighlightCurrentIssue();
-        }
-
-
-        private void HighlightCurrentIssue()
-        {
-            var activeIssues = GetActiveIssues();
-            var idx = GetActiveIndex();
-
-            if (activeIssues.Count == 0 || idx < 0 || idx >= activeIssues.Count)
-                return;
-
-            var issue = activeIssues[idx];
-
-            // ✅ UI only calls MCP command (no CATIA code here)
-            _router.Route(new McpCommand
-            {
-                CommandType = "HIGHLIGHT_ISSUE",
-                Payload = issue
-            });
-        }
-
-        private List<DfmResultItem> GetActiveIssues()
-        {
-            if (_activeMode == "HOLE") return _holeIssues;
-            if (_activeMode == "HOLE_LD") return _holeLdIssues;
-            return _wallIssues; // default WALL
-        }
-
-        private int GetActiveIndex()
-        {
-            if (_activeMode == "HOLE") return _currentHoleIndex;
-            if (_activeMode == "HOLE_LD") return _currentHoleLdIndex;
-            return _currentIssueIndex; // default WALL
-        }
-
-        private string GetActiveTitle()
-        {
-            if (_activeMode == "HOLE") return "Hole Diameter";
-            if (_activeMode == "HOLE_LD") return "Hole L/D";
-            return "Wall Thickness";
-        }
-
+        // ================= INSIGHT TEXT =================
         private void UpdateResultTextWithInsights()
         {
             var activeIssues = GetActiveIssues();
@@ -227,114 +147,89 @@ namespace DFM.MCP.UI
 
             var sb = new StringBuilder();
 
-            sb.AppendLine($"{title} Issues: {activeIssues.Count}");
+            sb.AppendLine($"{title} Analysis");
+            sb.AppendLine($"Issues Found: {activeIssues.Count}");
             sb.AppendLine($"DFM Score: {report.Score}/100");
-            sb.AppendLine($"Risk: {report.RiskLevel}");
+            sb.AppendLine($"Risk Level: {report.RiskLevel}");
 
-            if (report.RuleCounts != null && report.RuleCounts.Count > 0)
+            if (report.RuleCounts?.Count > 0)
             {
-                sb.AppendLine();
-                sb.AppendLine("Rule Counts:");
+                sb.AppendLine("\nRule Breakdown:");
                 foreach (var kv in report.RuleCounts)
-                    sb.AppendLine($"- {kv.Key}: {kv.Value}");
+                    sb.AppendLine($"• {kv.Key}: {kv.Value}");
             }
 
-            if (report.Insights != null && report.Insights.Count > 0)
+            if (report.Insights?.Count > 0)
             {
-                sb.AppendLine();
-                sb.AppendLine("Insights:");
-                foreach (var line in report.Insights.Take(3))
-                    sb.AppendLine($"- {line}");
+                sb.AppendLine("\nInsights:");
+                foreach (var i in report.Insights.Take(3))
+                    sb.AppendLine($"• {i}");
             }
 
-            if (report.Suggestions != null && report.Suggestions.Count > 0)
+            if (report.Suggestions?.Count > 0)
             {
-                sb.AppendLine();
-                sb.AppendLine("Suggestions:");
-                foreach (var line in report.Suggestions.Take(3))
-                    sb.AppendLine($"- {line}");
+                sb.AppendLine("\nSuggestions:");
+                foreach (var s in report.Suggestions.Take(3))
+                    sb.AppendLine($"• {s}");
             }
 
-            // Show current issue message
             if (activeIssues.Count > 0 && idx >= 0 && idx < activeIssues.Count)
             {
-                var issue = activeIssues[idx];
-                sb.AppendLine();
-                sb.AppendLine($"Issue {idx + 1}/{activeIssues.Count}: {issue.Message}");
+                sb.AppendLine($"\nIssue {idx + 1}/{activeIssues.Count}:");
+                sb.AppendLine(activeIssues[idx].Message);
             }
 
-            ResultText.Text = sb.ToString();
+            ResponseTextBox.Text = sb.ToString();
+
         }
 
-        private void RunPrompt_Click(object sender, RoutedEventArgs e)
+        // ================= HIGHLIGHT =================
+        private void HighlightCurrentIssue()
         {
-            // 1) Read user prompt text from TextBox
-            var userText = PromptTextBox.Text;   // <-- use your textbox name here
+            var issues = GetActiveIssues();
+            var idx = GetActiveIndex();
 
-            // 2) Ask planner what to do next
-            var plan = _promptPlanner.HandleUserText(userText, _promptSession);
-
-            // 3) Always show planner reply
-            ResultText.Text = plan.Success ? plan.ReplyText : $"❌ {plan.ReplyText}";
-
-            // 4) If planner produced a command => execute using MCP router
-            if (plan.CommandToExecute == null)
+            if (issues.Count == 0 || idx < 0 || idx >= issues.Count)
                 return;
 
-            var result = _router.Route(plan.CommandToExecute);
-
-            if (!result.Success)
+            _router.Route(new McpCommand
             {
-                ResultText.Text = $"❌ {result.Message}";
-                return;
-            }
-
-            // 5) If command was wall thickness, store results and highlight
-            if (plan.CommandToExecute.CommandType == "RUN_WALL_THICKNESS")
-            {
-                _wallIssues = result.Data as List<DfmResultItem> ?? new List<DfmResultItem>();
-                _currentIssueIndex = _wallIssues.Count > 0 ? 0 : -1;
-                _activeMode = "WALL";
-
-                ResultText.Text = $"Wall Thickness Issues: {_wallIssues.Count}";
-                HighlightCurrentIssue();
-            }
-
-            // Later we will add same block for Hole Dia + Hole L/D
+                CommandType = "HIGHLIGHT_ISSUE",
+                Payload = issues[idx]
+            });
         }
 
-
-        private void ApplyResult(string commandType, McpResult result)
+        // ================= HELPERS =================
+        private List<DfmResultItem> GetActiveIssues()
         {
-            var issues = result.Data as List<DfmResultItem> ?? new List<DfmResultItem>();
-
-            if (commandType == "RUN_WALL_THICKNESS")
-            {
-                _wallIssues = issues;
-                _currentIssueIndex = _wallIssues.Count > 0 ? 0 : -1;
-                _activeMode = "WALL";
-                ResultText.Text = $"Wall Thickness Issues: {_wallIssues.Count}";
-                return;
-            }
-
-            if (commandType == "RUN_HOLE_DIAMETER")
-            {
-                _holeIssues = issues;
-                _currentHoleIndex = _holeIssues.Count > 0 ? 0 : -1;
-                _activeMode = "HOLE";
-                ResultText.Text = $"Hole Diameter Issues: {_holeIssues.Count}";
-                return;
-            }
-
-            if (commandType == "RUN_HOLE_LD_RATIO")
-            {
-                _holeLdIssues = issues;
-                _currentHoleLdIndex = _holeLdIssues.Count > 0 ? 0 : -1;
-                _activeMode = "HOLE_LD";
-                ResultText.Text = $"Hole L/D Issues: {_holeLdIssues.Count}";
-                return;
-            }
+            if (_activeMode == "HOLE") return _holeIssues;
+            if (_activeMode == "HOLE_LD") return _holeLdIssues;
+            return _wallIssues;
         }
 
+        private int GetActiveIndex()
+        {
+            if (_activeMode == "HOLE") return _currentHoleIndex;
+            if (_activeMode == "HOLE_LD") return _currentHoleLdIndex;
+            return _currentIssueIndex;
+        }
+
+        private string GetActiveTitle()
+        {
+            if (_activeMode == "HOLE") return "Hole Diameter";
+            if (_activeMode == "HOLE_LD") return "Hole L/D Ratio";
+            return "Wall Thickness";
+        }
+
+
+        private void CloseButton_Click(object sender, RoutedEventArgs e)
+        {
+            this.Close();
+        }
+
+        private void MinButton_Click(object sender, RoutedEventArgs e)
+        {
+            this.WindowState = WindowState.Minimized;
+        }
     }
 }
