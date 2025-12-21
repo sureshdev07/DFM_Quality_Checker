@@ -1,6 +1,7 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
 using DFM.MCP.Analysis;
@@ -66,7 +67,7 @@ namespace DFM.MCP.UI
         }
 
         // ================= PROMPT ENTRY =================
-        private void RunButton_Click(object sender, RoutedEventArgs e)
+        private async void RunButton_Click(object sender, RoutedEventArgs e)
         {
             var userText = PromptTextBox.Text.Trim();
             if (string.IsNullOrWhiteSpace(userText))
@@ -83,23 +84,39 @@ namespace DFM.MCP.UI
                 return;
             }
 
-            var result = _router.Route(plan.CommandToExecute);
+            // 🔒 BUSY START
+            SetBusyState(true);
+
+            McpResult result = null;
+
+            await Task.Run(() =>
+            {
+                result = _router.Route(plan.CommandToExecute);
+            });
 
             if (!result.Success)
             {
                 AppendLine($"[ERROR] {result.Message}");
-                PromptTextBox.Clear();
+                SetBusyState(false);
                 return;
             }
 
             ApplyResult(plan.CommandToExecute.CommandType, result);
-            HighlightAllCurrentIssues();
             UpdateResultTextWithInsights();
 
-            //HighlightCurrentIssue();
+            // 🔴 CATIA highlighting is ALSO part of work
+            await Task.Run(() =>
+            {
+                HighlightAllIssues();
+            });
+
+            // 🔓 BUSY END (ONLY NOW)
+            SetBusyState(false);
 
             PromptTextBox.Clear();
         }
+
+
 
         // ================= OUTPUT HELPERS =================
         private void AppendLine(string text)
@@ -214,15 +231,19 @@ namespace DFM.MCP.UI
         private void HighlightAllIssues()
         {
             var issues = GetActiveIssues();
-            if (issues == null || issues.Count == 0)
+            if (issues.Count == 0)
                 return;
 
-            _router.Route(new McpCommand
+            foreach (var issue in issues)
             {
-                CommandType = "HIGHLIGHT_ALL_ISSUES",
-                Payload = issues
-            });
+                _router.Route(new McpCommand
+                {
+                    CommandType = "HIGHLIGHT_ISSUE",
+                    Payload = issue
+                });
+            }
         }
+
 
 
         // ================= HELPERS =================
@@ -269,6 +290,16 @@ namespace DFM.MCP.UI
                 Payload = issues
             });
         }
+
+        private void SetBusyState(bool isBusy)
+        {
+            RunButton.IsEnabled = !isBusy;
+            PromptTextBox.IsEnabled = !isBusy;
+
+            if (isBusy)
+                AppendLine("[DFM] Running analysis...");
+        }
+
 
     }
 }

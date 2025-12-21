@@ -202,7 +202,8 @@ namespace DFM.MCP.Analysis
 
             return new PromptPlannerResult
             {
-                ReplyText = "Running wall thickness analysis...",
+                ReplyText = "⏳ Running wall thickness analysis..."
+,
                 CommandToExecute = new McpCommand
                 {
                     CommandType = "RUN_WALL_THICKNESS",
