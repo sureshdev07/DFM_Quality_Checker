@@ -30,10 +30,14 @@
     {
         None,
 
+        // MAIN MENU
+        Menu_SelectAnalysis,
+
         // WALL_THICKNESS flow
         Wall_AskDefaultsConfirm,
         Wall_AskMinThickness,
         Wall_AskWarningThickness,
         Wall_ReadyToExecute
     }
+
 }

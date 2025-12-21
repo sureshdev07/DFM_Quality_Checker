@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -38,6 +39,9 @@ namespace DFM.MCP.UI
         private readonly DfmInsightEngine _insightEngine = new DfmInsightEngine();
 
         // ===================================================
+
+        private bool _isBusy = false;
+
         public MainWindow()
         {
             InitializeComponent();
@@ -69,6 +73,9 @@ namespace DFM.MCP.UI
         // ================= PROMPT ENTRY =================
         private async void RunButton_Click(object sender, RoutedEventArgs e)
         {
+            if (_isBusy)
+                return;
+
             var userText = PromptTextBox.Text.Trim();
             if (string.IsNullOrWhiteSpace(userText))
                 return;
@@ -78,19 +85,16 @@ namespace DFM.MCP.UI
             var plan = _promptPlanner.HandleUserText(userText, _promptSession);
             AppendLine($"[DFM] {plan.ReplyText}");
 
-            if (plan.CommandToExecute == null)
-            {
-                PromptTextBox.Clear();
-                return;
-            }
+            PromptTextBox.Clear();
 
-            // 🔒 BUSY START
+            if (plan.CommandToExecute == null)
+                return;
+
+            // 🔒 LOCK UI
             SetBusyState(true);
-            AppendLine("[DFM] Working... analyzing and highlighting issues. Please wait.");
 
             McpResult result = null;
 
-            // 1️⃣ Run analysis in background
             await Task.Run(() =>
             {
                 result = _router.Route(plan.CommandToExecute);
@@ -103,26 +107,32 @@ namespace DFM.MCP.UI
                 return;
             }
 
-            // 2️⃣ Store results (no UI update yet)
+            // Store results (NO UI output yet)
             ApplyResult(plan.CommandToExecute.CommandType, result);
 
-            // 3️⃣ Highlight ALL issues (UI thread – CATIA COM safe)
-            await Dispatcher.InvokeAsync(() =>
+            // ⏳ Show waiting message
+            Dispatcher.Invoke(() =>
+            {
+                ResponseTextBox.Text = "⏳ DFM analysis running… Highlighting issues in CATIA.";
+
+            });
+
+            // 🔴 Highlight ALL issues (blocking step)
+            await Task.Run(() =>
             {
                 HighlightAllIssues();
             });
 
-            // 4️⃣ Now everything is REALLY done
-            AppendLine("[DFM] Highlighting completed.");
+            // ✅ NOW show final report
+            Dispatcher.Invoke(() =>
+            {
+                UpdateResultTextWithInsights();
+            });
 
-            // 5️⃣ Show final report
-            UpdateResultTextWithInsights();
-
-            // 🔓 BUSY END
+            // 🔓 UNLOCK UI
             SetBusyState(false);
-
-            PromptTextBox.Clear();
         }
+
 
 
 
@@ -132,10 +142,13 @@ namespace DFM.MCP.UI
         // ================= OUTPUT HELPERS =================
         private void AppendLine(string text)
         {
-            ResponseTextBox.AppendText(text + "\n");
-            ResponseTextBox.ScrollToEnd();
-
+            Dispatcher.Invoke(() =>
+            {
+                ResponseTextBox.AppendText(text + Environment.NewLine);
+                ResponseTextBox.ScrollToEnd();
+            });
         }
+
 
         // ================= RESULT STORAGE =================
         private void ApplyResult(string commandType, McpResult result)
@@ -242,6 +255,8 @@ namespace DFM.MCP.UI
         private void HighlightAllIssues()
         {
             var issues = GetActiveIssues();
+            if (issues.Count == 0)
+                return;
 
             foreach (var issue in issues)
             {
@@ -250,8 +265,12 @@ namespace DFM.MCP.UI
                     CommandType = "HIGHLIGHT_ISSUE",
                     Payload = issue
                 });
+
+                // Small delay so CATIA can visually update
+                System.Threading.Thread.Sleep(150);
             }
         }
+
 
 
 
@@ -301,13 +320,17 @@ namespace DFM.MCP.UI
             });
         }
 
-        private void SetBusyState(bool isBusy)
+        private void SetBusyState(bool busy)
         {
-            RunButton.IsEnabled = !isBusy;
-            PromptTextBox.IsEnabled = !isBusy;
+            _isBusy = busy;
 
-            Mouse.OverrideCursor = isBusy ? Cursors.Wait : null;
+            Dispatcher.Invoke(() =>
+            {
+                RunButton.IsEnabled = !busy;
+                PromptTextBox.IsEnabled = !busy;
+            });
         }
+
 
 
     }

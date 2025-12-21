@@ -8,95 +8,129 @@ namespace DFM.MCP.Analysis
 {
     public class PromptToCommandPlanner
     {
-        // Defaults (your tool can display these)
+        // Default thresholds
         private const double DefaultMinMm = 2.5;
         private const double DefaultWarnMm = 2.0;
 
         public PromptPlannerResult HandleUserText(string userText, PromptSession session)
         {
-            if (session == null) throw new ArgumentNullException(nameof(session));
+            // 🔴 STEP 0: Safety first
+            if (session == null)
+                throw new ArgumentNullException(nameof(session));
 
-            userText = (userText ?? "").Trim();
+            userText = (userText ?? string.Empty).Trim();
 
             if (string.IsNullOrWhiteSpace(userText))
             {
                 return new PromptPlannerResult
                 {
-                    Success = false,
-                    ReplyText = "Please type a prompt. Example: Check wall thickness issues in this part."
+                    ReplyText = "Please type a prompt. Example: Analyze the part for DFM."
                 };
             }
 
-            // Global reset words (optional but useful)
+            // 🔁 Global reset
             if (IsReset(userText))
             {
                 session.Reset();
                 return new PromptPlannerResult
                 {
-                    ReplyText = "Okay. Session reset. Tell me what you want to check (wall thickness / holes)."
+                    ReplyText = "Session reset. Type: Analyze the part for DFM."
                 };
             }
 
-            // If no intent yet -> detect intent from userText
-            if (session.Intent == PromptIntent.None)
+            // ==============================
+            // STEP 1: Entry → Show DFM Menu
+            // ==============================
+            if (session.Stage == PromptStage.None && IsGeneralAnalysisRequest(userText))
             {
-                var intent = DetectIntent(userText);
-                if (intent == PromptIntent.None)
-                {
-                    return new PromptPlannerResult
-                    {
-                        ReplyText =
-                            "I didn't understand. Try:\n" +
-                            "• Check wall thickness issues\n" +
-                            "• Check hole diameter issues\n" +
-                            "• Check hole L/D issues"
-                    };
-                }
+                session.Stage = PromptStage.Menu_SelectAnalysis;
 
-                // Start WALL flow
-                if (intent == PromptIntent.WallThickness)
+                return new PromptPlannerResult
+                {
+                    ReplyText =
+                        "DFM Analysis List:\n\n" +
+                        "1️⃣ Wall Thickness Analysis\n" +
+                        "2️⃣ Hole Diameter Analysis\n" +
+                        "3️⃣ Hole L/D Ratio Analysis\n\n" +
+                        "Please type the number (1 / 2 / 3)."
+                };
+            }
+
+            // ==============================
+            // STEP 2: Menu Selection
+            // ==============================
+            if (session.Stage == PromptStage.Menu_SelectAnalysis)
+            {
+                if (userText == "1")
                 {
                     session.Intent = PromptIntent.WallThickness;
-
-                    // Pre-fill defaults (but allow user to change)
                     session.MinThicknessMm = DefaultMinMm;
                     session.WarningThicknessMm = DefaultWarnMm;
-
                     session.Stage = PromptStage.Wall_AskDefaultsConfirm;
 
                     return new PromptPlannerResult
                     {
                         ReplyText =
-                            $"Wall thickness check defaults:\n" +
+                            $"Wall Thickness Analysis selected.\n\n" +
+                            $"Default values:\n" +
                             $"• Minimum thickness: {session.MinThicknessMm:0.##} mm\n" +
                             $"• Warning thickness: {session.WarningThicknessMm:0.##} mm\n\n" +
-                            "Do you want to continue with these values, or change them? (reply: continue / change)"
+                            "Do you want to continue with these values or change them?\n" +
+                            "(Reply: continue / change)"
                     };
                 }
+
+                if (userText == "2")
+                {
+                    session.Reset();
+                    return new PromptPlannerResult
+                    {
+                        ReplyText = "Hole Diameter Analysis will be added next. (Not implemented yet)"
+                    };
+                }
+
+                if (userText == "3")
+                {
+                    session.Reset();
+                    return new PromptPlannerResult
+                    {
+                        ReplyText = "Hole L/D Ratio Analysis will be added next. (Not implemented yet)"
+                    };
+                }
+
+                return new PromptPlannerResult
+                {
+                    ReplyText = "Invalid selection. Please type 1, 2, or 3."
+                };
             }
 
-            // Intent already selected -> continue conversation
+            // ==============================
+            // STEP 3: Wall Thickness Flow
+            // ==============================
             if (session.Intent == PromptIntent.WallThickness)
             {
                 return ContinueWallThicknessFlow(userText, session);
             }
 
-            // fallback
             return new PromptPlannerResult
             {
-                ReplyText = "Not supported yet."
+                ReplyText = "I didn't understand. Type: Analyze the part for DFM."
             };
         }
 
+        // =========================================================
+        // WALL THICKNESS CONVERSATION
+        // =========================================================
         private PromptPlannerResult ContinueWallThicknessFlow(string userText, PromptSession session)
         {
             switch (session.Stage)
             {
                 case PromptStage.Wall_AskDefaultsConfirm:
+
                     if (IsContinue(userText))
                     {
                         session.Stage = PromptStage.Wall_ReadyToExecute;
-                        return ConfirmAndExecuteWall(session);
+                        return BuildExecuteWallCommand(session);
                     }
 
                     if (IsChange(userText))
@@ -104,7 +138,7 @@ namespace DFM.MCP.Analysis
                         session.Stage = PromptStage.Wall_AskMinThickness;
                         return new PromptPlannerResult
                         {
-                            ReplyText = "Okay. What is the minimum wall thickness (mm)? Example: 2.5"
+                            ReplyText = "Enter minimum wall thickness in mm (example: 2.5)"
                         };
                     }
 
@@ -114,65 +148,62 @@ namespace DFM.MCP.Analysis
                     };
 
                 case PromptStage.Wall_AskMinThickness:
+
+                    if (!TryExtractNumberMm(userText, out var minMm))
                     {
-                        if (!TryExtractNumberMm(userText, out var minMm))
-                        {
-                            return new PromptPlannerResult
-                            {
-                                ReplyText = "I couldn't read the number. Please type only the minimum thickness in mm (example: 2.5)."
-                            };
-                        }
-
-                        session.MinThicknessMm = minMm;
-                        session.Stage = PromptStage.Wall_AskWarningThickness;
-
                         return new PromptPlannerResult
                         {
-                            ReplyText =
-                                $"Confirmed minimum thickness: {session.MinThicknessMm:0.##} mm.\n" +
-                                "Now provide the warning thickness (mm). Example: 3"
+                            ReplyText = "Invalid number. Enter minimum thickness in mm (example: 2.5)"
                         };
                     }
+
+                    session.MinThicknessMm = minMm;
+                    session.Stage = PromptStage.Wall_AskWarningThickness;
+
+                    return new PromptPlannerResult
+                    {
+                        ReplyText =
+                            $"Minimum thickness set to {minMm:0.##} mm.\n" +
+                            "Now enter warning thickness in mm (example: 3)"
+                    };
 
                 case PromptStage.Wall_AskWarningThickness:
+
+                    if (!TryExtractNumberMm(userText, out var warnMm))
                     {
-                        if (!TryExtractNumberMm(userText, out var warnMm))
-                        {
-                            return new PromptPlannerResult
-                            {
-                                ReplyText = "I couldn't read the number. Please type only the warning thickness in mm (example: 3)."
-                            };
-                        }
-
-                        session.WarningThicknessMm = warnMm;
-
-                        // Validation rule: warning should be >= min (your choice)
-                        if (session.WarningThicknessMm < session.MinThicknessMm)
-                        {
-                            return new PromptPlannerResult
-                            {
-                                ReplyText =
-                                    $"Warning thickness ({session.WarningThicknessMm:0.##} mm) cannot be smaller than minimum ({session.MinThicknessMm:0.##} mm).\n" +
-                                    "Please enter warning thickness again."
-                            };
-                        }
-
-                        session.Stage = PromptStage.Wall_ReadyToExecute;
-
                         return new PromptPlannerResult
                         {
-                            ReplyText =
-                                $"Confirmed:\n" +
-                                $"• Minimum thickness: {session.MinThicknessMm:0.##} mm\n" +
-                                $"• Warning thickness: {session.WarningThicknessMm:0.##} mm\n\n" +
-                                "Shall I proceed with the analysis? (reply: yes / start / goahead)"
+                            ReplyText = "Invalid number. Enter warning thickness in mm (example: 3)"
                         };
                     }
 
+                    if (warnMm < session.MinThicknessMm)
+                    {
+                        return new PromptPlannerResult
+                        {
+                            ReplyText =
+                                $"Warning thickness ({warnMm:0.##} mm) cannot be less than minimum ({session.MinThicknessMm:0.##} mm).\n" +
+                                "Please enter again."
+                        };
+                    }
+
+                    session.WarningThicknessMm = warnMm;
+                    session.Stage = PromptStage.Wall_ReadyToExecute;
+
+                    return new PromptPlannerResult
+                    {
+                        ReplyText =
+                            $"Confirmed values:\n" +
+                            $"• Minimum thickness: {session.MinThicknessMm:0.##} mm\n" +
+                            $"• Warning thickness: {session.WarningThicknessMm:0.##} mm\n\n" +
+                            "Shall I proceed with the analysis? (yes / start / goahead)"
+                    };
+
                 case PromptStage.Wall_ReadyToExecute:
+
                     if (IsYes(userText))
                     {
-                        return ConfirmAndExecuteWall(session);
+                        return BuildExecuteWallCommand(session);
                     }
 
                     return new PromptPlannerResult
@@ -184,67 +215,43 @@ namespace DFM.MCP.Analysis
                     session.Reset();
                     return new PromptPlannerResult
                     {
-                        ReplyText = "Session lost state. Resetting. Please type: Check wall thickness issues."
+                        ReplyText = "Session lost. Type: Analyze the part for DFM."
                     };
             }
         }
 
-        private PromptPlannerResult ConfirmAndExecuteWall(PromptSession session)
+        // =========================================================
+        // MCP COMMAND CREATION
+        // =========================================================
+        private PromptPlannerResult BuildExecuteWallCommand(PromptSession session)
         {
-            // IMPORTANT:
-            // We will execute MCP command RUN_WALL_THICKNESS.
-            // Payload will carry thresholds (even if handler currently ignores it).
-            var payload = new WallThicknessPromptOptions
-            {
-                MinThicknessMm = session.MinThicknessMm ?? DefaultMinMm,
-                WarningThicknessMm = session.WarningThicknessMm ?? DefaultWarnMm
-            };
-
             return new PromptPlannerResult
             {
-                ReplyText = "⏳ Running wall thickness analysis..."
-,
+                ReplyText = "⏳ Running wall thickness analysis...",
                 CommandToExecute = new McpCommand
                 {
                     CommandType = "RUN_WALL_THICKNESS",
-                    Payload = payload
+                    Payload = new WallThicknessPromptOptions
+                    {
+                        MinThicknessMm = session.MinThicknessMm ?? DefaultMinMm,
+                        WarningThicknessMm = session.WarningThicknessMm ?? DefaultWarnMm
+                    }
                 }
             };
         }
 
-        private PromptIntent DetectIntent(string text)
-        {
-            var t = text.ToLowerInvariant();
-
-            // WALL THICKNESS intent
-            if (t.Contains("wall") && t.Contains("thick"))
-                return PromptIntent.WallThickness;
-
-            // Later:
-            // if (t.Contains("hole") && t.Contains("diameter")) return PromptIntent.HoleDiameter;
-            // if (t.Contains("hole") && (t.Contains("l/d") || t.Contains("ld") || t.Contains("ratio"))) return PromptIntent.HoleLdRatio;
-
-            return PromptIntent.None;
-        }
-
+        // =========================================================
+        // HELPERS
+        // =========================================================
         private bool TryExtractNumberMm(string text, out double value)
         {
             value = 0;
-
-            // Accept formats:
-            // "2.5", "2.5 mm", "2,5", "2,5mm"
             var match = Regex.Match(text, @"(\d+([.,]\d+)?)");
             if (!match.Success) return false;
 
             var raw = match.Groups[1].Value.Replace(',', '.');
-
-            if (!double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out value))
-                return false;
-
-            // Basic sanity check
-            if (value <= 0 || value > 1000) return false;
-
-            return true;
+            return double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out value)
+                   && value > 0 && value < 1000;
         }
 
         private bool IsReset(string t)
@@ -256,23 +263,40 @@ namespace DFM.MCP.Analysis
         private bool IsContinue(string t)
         {
             t = t.ToLowerInvariant();
-            return t == "continue" || t == "ok" || t == "okay" || t == "use default" || t == "defaults";
+            return t == "continue" || t == "ok" || t == "okay" || t.Contains("default");
         }
 
         private bool IsChange(string t)
         {
             t = t.ToLowerInvariant();
-            return t == "change" || t == "edit" || t.Contains("i want to change");
+            return t == "change"
+                || t == "edit"
+                || t.Contains("change")
+                || t.Contains("modify");
         }
 
         private bool IsYes(string t)
         {
             t = t.ToLowerInvariant();
-            return t == "yes" || t == "start" || t == "goahead" || t == "go ahead" || t == "run";
+            return t == "yes"
+                || t == "start"
+                || t == "goahead"
+                || t == "go ahead"
+                || t == "run";
+        }
+
+
+        private bool IsGeneralAnalysisRequest(string text)
+        {
+            text = text.ToLowerInvariant();
+            return text.Contains("analyze")
+                || text.Contains("analysis")
+                || text.Contains("dfm")
+                || text.Contains("check part");
         }
     }
 
-    // Payload type for MCP command
+    // Payload passed to MCP
     public class WallThicknessPromptOptions
     {
         public double MinThicknessMm { get; set; }
