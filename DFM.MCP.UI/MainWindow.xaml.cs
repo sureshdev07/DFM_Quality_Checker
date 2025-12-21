@@ -25,6 +25,10 @@ namespace DFM.MCP.UI
         private List<DfmResultItem> _holeLdIssues = new List<DfmResultItem>();
         private int _currentHoleLdIndex = -1;
 
+        private readonly PromptSession _promptSession = new PromptSession();
+        private readonly PromptToCommandPlanner _promptPlanner = new PromptToCommandPlanner();
+
+
         // Active mode
         private string _activeMode = "WALL"; // WALL / HOLE / HOLE_LD
 
@@ -264,34 +268,41 @@ namespace DFM.MCP.UI
 
         private void RunPrompt_Click(object sender, RoutedEventArgs e)
         {
-            string prompt = PromptTextBox.Text;
+            // 1) Read user prompt text from TextBox
+            var userText = PromptTextBox.Text;   // <-- use your textbox name here
 
-            var plan = _planner.BuildPlan(prompt);
+            // 2) Ask planner what to do next
+            var plan = _promptPlanner.HandleUserText(userText, _promptSession);
 
-            if (plan.Count == 0)
+            // 3) Always show planner reply
+            ResultText.Text = plan.Success ? plan.ReplyText : $"❌ {plan.ReplyText}";
+
+            // 4) If planner produced a command => execute using MCP router
+            if (plan.CommandToExecute == null)
+                return;
+
+            var result = _router.Route(plan.CommandToExecute);
+
+            if (!result.Success)
             {
-                ResultText.Text = "No commands matched for this prompt.";
+                ResultText.Text = $"❌ {result.Message}";
                 return;
             }
 
-            // Run commands one by one using your existing MCP router
-            foreach (var cmdType in plan)
+            // 5) If command was wall thickness, store results and highlight
+            if (plan.CommandToExecute.CommandType == "RUN_WALL_THICKNESS")
             {
-                var result = _router.Route(new McpCommand { CommandType = cmdType });
+                _wallIssues = result.Data as List<DfmResultItem> ?? new List<DfmResultItem>();
+                _currentIssueIndex = _wallIssues.Count > 0 ? 0 : -1;
+                _activeMode = "WALL";
 
-                if (!result.Success)
-                {
-                    ResultText.Text = $"❌ Failed: {cmdType} - {result.Message}";
-                    return;
-                }
-
-                // store results into correct list based on command
-                ApplyResult(cmdType, result);
+                ResultText.Text = $"Wall Thickness Issues: {_wallIssues.Count}";
+                HighlightCurrentIssue();
             }
 
-            // After running plan, highlight first issue in the currently active mode
-            HighlightCurrentIssue();
+            // Later we will add same block for Hole Dia + Hole L/D
         }
+
 
         private void ApplyResult(string commandType, McpResult result)
         {

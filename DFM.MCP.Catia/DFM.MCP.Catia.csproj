@@ -54,6 +54,10 @@
     <Compile Include="WallThicknessAnalyzer.cs" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\DFM.MCP.Analysis\DFM.MCP.Analysis.csproj">
+      <Project>{e546f83f-70cb-4f44-a4a7-e94c87443561}</Project>
+      <Name>DFM.MCP.Analysis</Name>
+    </ProjectReference>
     <ProjectReference Include="..\DFM.MCP.Core\DFM.MCP.Core.csproj">
       <Project>{9a5eb65b-16b8-4d5c-b626-9de4c638aa82}</Project>
       <Name>DFM.MCP.Core</Name>

@@ -43,13 +43,14 @@
   <ItemGroup>
     <Compile Include="DfmInsightEngine.cs" />
     <Compile Include="DfmInsightReport.cs" />
+    <Compile Include="PromptPlannerResult.cs" />
     <Compile Include="PromptToCommandPlanner.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\DFM.MCP.Catia\DFM.MCP.Catia.csproj">
-      <Project>{11904be0-a97f-4e94-a316-0235e9ecc8fb}</Project>
-      <Name>DFM.MCP.Catia</Name>
+    <ProjectReference Include="..\DFM.MCP.Core\DFM.MCP.Core.csproj">
+      <Project>{9a5eb65b-16b8-4d5c-b626-9de4c638aa82}</Project>
+      <Name>DFM.MCP.Core</Name>
     </ProjectReference>
     <ProjectReference Include="..\DFM.MCP.Models\DFM.MCP.Models.csproj">
       <Project>{7ad2b6ee-a1de-4039-9ca3-622fd105bdf6}</Project>
