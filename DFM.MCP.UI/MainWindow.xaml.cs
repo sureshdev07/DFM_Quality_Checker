@@ -56,7 +56,11 @@ namespace DFM.MCP.UI
                 new HighlightIssueCommandHandler(),
                 new HighlightAllIssuesCommandHandler()
             });
+
+            // 👋 Show welcome message on startup
+            Loaded += (s, e) => ShowWelcomeMessage();
         }
+
 
         // ================= WINDOW CHROME =================
         private void TitleBar_MouseDown(object sender, MouseButtonEventArgs e)
@@ -353,6 +357,21 @@ namespace DFM.MCP.UI
             });
         }
 
+        private void ShowWelcomeMessage()
+        {
+            var sb = new StringBuilder();
+
+            sb.AppendLine("Hello! 👋");
+            sb.AppendLine("I’m Metric Master — your Design for Manufacturing (DFM) assistant.");
+            sb.AppendLine();
+            sb.AppendLine("How can I help you today?");
+            sb.AppendLine("• Analyze the part for DFM");
+
+            ResponseTextBox.Text = sb.ToString();
+
+            // 🔑 VERY IMPORTANT
+            _promptSession.Stage = PromptStage.Welcome_WaitForConfirmation;
+        }
 
 
     }

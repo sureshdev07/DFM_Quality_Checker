@@ -25,7 +25,7 @@ namespace DFM.MCP.Analysis
             {
                 return new PromptPlannerResult
                 {
-                    ReplyText = "Please type a prompt. Example: Analyze the part for DFM."
+                    ReplyText = "Please type a prompt."
                 };
             }
 
@@ -42,25 +42,52 @@ namespace DFM.MCP.Analysis
             }
 
             // ===============================
-            // STEP 1 – ENTRY → MENU
+            // WELCOME → WAIT FOR YES
             // ===============================
-            if (session.Stage == PromptStage.None && IsGeneralAnalysisRequest(userText))
+            if (session.Stage == PromptStage.Welcome_WaitForConfirmation)
             {
-                session.Stage = PromptStage.Menu_SelectAnalysis;
+                if (IsYes(userText))
+                {
+                    session.Stage = PromptStage.Menu_SelectAnalysis;
+
+                    return new PromptPlannerResult
+                    {
+                        ReplyText =
+                            "Great! Let’s get started.\n\n" +
+                            "DFM Analysis List:\n\n" +
+                            "1️⃣ Wall Thickness Analysis\n" +
+                            "2️⃣ Hole Diameter Analysis\n" +
+                            "3️⃣ Hole L/D Ratio Analysis\n\n" +
+                            "Please type the number (1 / 2 / 3)."
+                    };
+                }
 
                 return new PromptPlannerResult
                 {
-                    ReplyText =
-                        "DFM Analysis List:\n\n" +
-                        "1️⃣ Wall Thickness Analysis\n" +
-                        "2️⃣ Hole Diameter Analysis\n" +
-                        "3️⃣ Hole L/D Ratio Analysis\n\n" +
-                        "Please type the number (1 / 2 / 3)."
+                    ReplyText = "Please reply with: Yes"
                 };
             }
 
             // ===============================
-            // STEP 2 – MENU SELECTION
+            // ENTRY → SHOW WELCOME
+            // ===============================
+            if (session.Stage == PromptStage.None && IsGeneralAnalysisRequest(userText))
+            {
+                session.Stage = PromptStage.Welcome_WaitForConfirmation;
+
+                return new PromptPlannerResult
+                {
+                    ReplyText =
+                        "Hello! 👋\n" +
+                        "I’m Metric Master — your Design for Manufacturing (DFM) assistant.\n\n" +
+                        "How can I help you today?\n" +
+                        "• Analyze the part for DFM\n\n" +
+                        "Type: Yes"
+                };
+            }
+
+            // ===============================
+            // MENU SELECTION
             // ===============================
             if (session.Stage == PromptStage.Menu_SelectAnalysis)
             {
@@ -76,9 +103,8 @@ namespace DFM.MCP.Analysis
                     {
                         ReplyText =
                             "Wall Thickness Analysis selected.\n\n" +
-                            "Default values:\n" +
-                            string.Format("• Minimum thickness: {0:0.##} mm\n", session.MinThicknessMm) +
-                            string.Format("• Warning thickness: {0:0.##} mm\n\n", session.WarningThicknessMm) +
+                            $"• Minimum thickness: {session.MinThicknessMm:0.##} mm\n" +
+                            $"• Warning thickness: {session.WarningThicknessMm:0.##} mm\n\n" +
                             "Do you want to continue or change them?\n" +
                             "(Reply: continue / change)"
                     };
@@ -120,21 +146,17 @@ namespace DFM.MCP.Analysis
             }
 
             // ===============================
-            // HOLE DIAMETER: Select process
+            // HOLE DIAMETER → SELECT PROCESS
             // ===============================
             if (session.Intent == PromptIntent.HoleDiameter &&
                 session.Stage == PromptStage.HoleDia_SelectProcess)
             {
                 HoleManufacturingProcess process;
 
-                if (userText == "1")
-                    process = HoleManufacturingProcess.ConventionalDrilling;
-                else if (userText == "2")
-                    process = HoleManufacturingProcess.CncProduction;
-                else if (userText == "3")
-                    process = HoleManufacturingProcess.ManualDrilling;
-                else if (userText == "4")
-                    process = HoleManufacturingProcess.MicroDrilling;
+                if (userText == "1") process = HoleManufacturingProcess.ConventionalDrilling;
+                else if (userText == "2") process = HoleManufacturingProcess.CncProduction;
+                else if (userText == "3") process = HoleManufacturingProcess.ManualDrilling;
+                else if (userText == "4") process = HoleManufacturingProcess.MicroDrilling;
                 else
                 {
                     return new PromptPlannerResult
@@ -145,20 +167,19 @@ namespace DFM.MCP.Analysis
 
                 session.HoleProcess = process;
 
-                HoleDefaults defaults = GetHoleDefaults(process);
-                session.MinHoleDiameterMm = defaults.Min;
-                session.WarningHoleDiameterMm = defaults.Warn;
+                HoleDefaults d = GetHoleDefaults(process);
+                session.MinHoleDiameterMm = d.Min;
+                session.WarningHoleDiameterMm = d.Warn;
 
                 session.Stage = PromptStage.HoleDia_AskDefaultsConfirm;
 
                 return new PromptPlannerResult
                 {
                     ReplyText =
-                        string.Format("[DFM] {0} selected.\n\n", process) +
-                        "Default hole diameter rules:\n" +
-                        string.Format("• Minimum diameter: {0:0.##} mm\n", session.MinHoleDiameterMm) +
-                        string.Format("• Warning diameter: {0:0.##} mm\n\n", session.WarningHoleDiameterMm) +
-                        "Do you want to continue with these values or change them?\n" +
+                        $"[DFM] {process} selected.\n\n" +
+                        $"• Minimum diameter: {d.Min:0.##} mm\n" +
+                        $"• Warning diameter: {d.Warn:0.##} mm\n\n" +
+                        "Do you want to continue or change them?\n" +
                         "(Reply: continue / change)"
                 };
             }
@@ -167,17 +188,13 @@ namespace DFM.MCP.Analysis
             // WALL FLOW
             // ===============================
             if (session.Intent == PromptIntent.WallThickness)
-            {
                 return ContinueWallThicknessFlow(userText, session);
-            }
 
             // ===============================
             // HOLE DIAMETER FLOW
             // ===============================
             if (session.Intent == PromptIntent.HoleDiameter)
-            {
                 return ContinueHoleDiameterFlow(userText, session);
-            }
 
             return new PromptPlannerResult
             {
@@ -186,7 +203,7 @@ namespace DFM.MCP.Analysis
         }
 
         // ======================================================
-        // WALL FLOW (FULL)
+        // WALL FLOW
         // ======================================================
         private PromptPlannerResult ContinueWallThicknessFlow(string userText, PromptSession session)
         {
@@ -195,11 +212,7 @@ namespace DFM.MCP.Analysis
                 if (IsContinue(userText))
                 {
                     session.Stage = PromptStage.Wall_ReadyToExecute;
-                    return new PromptPlannerResult
-                    {
-                        ReplyText = "Shall I proceed with wall thickness analysis? (yes / start / goahead)",
-                        Success = true
-                    };
+                    return BuildExecuteWallCommand(session);
                 }
 
                 if (IsChange(userText))
@@ -211,83 +224,30 @@ namespace DFM.MCP.Analysis
                     };
                 }
 
-                return new PromptPlannerResult
-                {
-                    ReplyText = "Please reply with: continue OR change"
-                };
+                return new PromptPlannerResult { ReplyText = "Reply: continue OR change" };
             }
 
             if (session.Stage == PromptStage.Wall_AskMinThickness)
             {
-                double minMm;
-                if (!TryExtractNumberMm(userText, out minMm))
-                {
-                    return new PromptPlannerResult
-                    {
-                        ReplyText = "Invalid number. Enter minimum wall thickness in mm (example: 2.5)"
-                    };
-                }
+                if (!TryExtractNumberMm(userText, out double min))
+                    return new PromptPlannerResult { ReplyText = "Invalid number." };
 
-                session.MinThicknessMm = minMm;
+                session.MinThicknessMm = min;
                 session.Stage = PromptStage.Wall_AskWarningThickness;
-
-                return new PromptPlannerResult
-                {
-                    ReplyText =
-                        string.Format("Minimum thickness set to {0:0.##} mm.\n", minMm) +
-                        "Now enter warning thickness in mm (example: 3)"
-                };
+                return new PromptPlannerResult { ReplyText = "Enter warning thickness in mm." };
             }
 
             if (session.Stage == PromptStage.Wall_AskWarningThickness)
             {
-                double warnMm;
-                if (!TryExtractNumberMm(userText, out warnMm))
-                {
-                    return new PromptPlannerResult
-                    {
-                        ReplyText = "Invalid number. Enter warning thickness in mm (example: 3)"
-                    };
-                }
+                if (!TryExtractNumberMm(userText, out double warn))
+                    return new PromptPlannerResult { ReplyText = "Invalid number." };
 
-                if (session.MinThicknessMm.HasValue && warnMm < session.MinThicknessMm.Value)
-                {
-                    return new PromptPlannerResult
-                    {
-                        ReplyText = "Warning thickness cannot be less than minimum. Please enter again."
-                    };
-                }
-
-                session.WarningThicknessMm = warnMm;
+                session.WarningThicknessMm = warn;
                 session.Stage = PromptStage.Wall_ReadyToExecute;
-
-                return new PromptPlannerResult
-                {
-                    ReplyText =
-                        "Confirmed values:\n" +
-                        string.Format("• Minimum thickness: {0:0.##} mm\n", session.MinThicknessMm) +
-                        string.Format("• Warning thickness: {0:0.##} mm\n\n", session.WarningThicknessMm) +
-                        "Shall I proceed with the analysis? (yes / start / goahead)"
-                };
+                return BuildExecuteWallCommand(session);
             }
 
-            if (session.Stage == PromptStage.Wall_ReadyToExecute)
-            {
-                if (IsYes(userText))
-                {
-                    return BuildExecuteWallCommand(session);
-                }
-
-                return new PromptPlannerResult
-                {
-                    ReplyText = "Please reply: yes / start / goahead"
-                };
-            }
-
-            return new PromptPlannerResult
-            {
-                ReplyText = "Wall flow error. Type reset."
-            };
+            return new PromptPlannerResult { ReplyText = "Wall flow error." };
         }
 
         private PromptPlannerResult BuildExecuteWallCommand(PromptSession session)
@@ -308,7 +268,7 @@ namespace DFM.MCP.Analysis
         }
 
         // ======================================================
-        // HOLE DIAMETER FLOW (FULL)
+        // HOLE DIAMETER FLOW
         // ======================================================
         private PromptPlannerResult ContinueHoleDiameterFlow(string userText, PromptSession session)
         {
@@ -317,10 +277,7 @@ namespace DFM.MCP.Analysis
                 if (IsContinue(userText))
                 {
                     session.Stage = PromptStage.HoleDia_ReadyToExecute;
-                    return new PromptPlannerResult
-                    {
-                        ReplyText = "Shall I proceed with hole diameter analysis? (yes / start / goahead)"
-                    };
+                    return BuildExecuteHoleDiameterCommand(session);
                 }
 
                 if (IsChange(userText))
@@ -328,87 +285,34 @@ namespace DFM.MCP.Analysis
                     session.Stage = PromptStage.HoleDia_AskMinDiameter;
                     return new PromptPlannerResult
                     {
-                        ReplyText = "Enter minimum hole diameter in mm (example: 2.5)"
+                        ReplyText = "Enter minimum hole diameter in mm"
                     };
                 }
 
-                return new PromptPlannerResult
-                {
-                    ReplyText = "Please reply with: continue OR change"
-                };
+                return new PromptPlannerResult { ReplyText = "Reply: continue OR change" };
             }
 
             if (session.Stage == PromptStage.HoleDia_AskMinDiameter)
             {
-                double minDia;
-                if (!TryExtractNumberMm(userText, out minDia))
-                {
-                    return new PromptPlannerResult
-                    {
-                        ReplyText = "Invalid number. Enter minimum hole diameter in mm (example: 2.5)"
-                    };
-                }
+                if (!TryExtractNumberMm(userText, out double min))
+                    return new PromptPlannerResult { ReplyText = "Invalid number." };
 
-                session.MinHoleDiameterMm = minDia;
+                session.MinHoleDiameterMm = min;
                 session.Stage = PromptStage.HoleDia_AskWarningDiameter;
-
-                return new PromptPlannerResult
-                {
-                    ReplyText =
-                        string.Format("Minimum hole diameter set to {0:0.##} mm.\n", minDia) +
-                        "Now enter warning hole diameter in mm (example: 3)"
-                };
+                return new PromptPlannerResult { ReplyText = "Enter warning diameter in mm." };
             }
 
             if (session.Stage == PromptStage.HoleDia_AskWarningDiameter)
             {
-                double warnDia;
-                if (!TryExtractNumberMm(userText, out warnDia))
-                {
-                    return new PromptPlannerResult
-                    {
-                        ReplyText = "Invalid number. Enter warning hole diameter in mm (example: 3)"
-                    };
-                }
+                if (!TryExtractNumberMm(userText, out double warn))
+                    return new PromptPlannerResult { ReplyText = "Invalid number." };
 
-                if (session.MinHoleDiameterMm.HasValue && warnDia < session.MinHoleDiameterMm.Value)
-                {
-                    return new PromptPlannerResult
-                    {
-                        ReplyText = "Warning diameter cannot be less than minimum. Please enter again."
-                    };
-                }
-
-                session.WarningHoleDiameterMm = warnDia;
+                session.WarningHoleDiameterMm = warn;
                 session.Stage = PromptStage.HoleDia_ReadyToExecute;
-
-                return new PromptPlannerResult
-                {
-                    ReplyText =
-                        "Confirmed values:\n" +
-                        string.Format("• Minimum diameter: {0:0.##} mm\n", session.MinHoleDiameterMm) +
-                        string.Format("• Warning diameter: {0:0.##} mm\n\n", session.WarningHoleDiameterMm) +
-                        "Shall I proceed with the analysis? (yes / start / goahead)"
-                };
+                return BuildExecuteHoleDiameterCommand(session);
             }
 
-            if (session.Stage == PromptStage.HoleDia_ReadyToExecute)
-            {
-                if (IsYes(userText))
-                {
-                    return BuildExecuteHoleDiameterCommand(session);
-                }
-
-                return new PromptPlannerResult
-                {
-                    ReplyText = "Please reply: yes / start / goahead"
-                };
-            }
-
-            return new PromptPlannerResult
-            {
-                ReplyText = "Hole diameter flow error. Type reset."
-            };
+            return new PromptPlannerResult { ReplyText = "Hole diameter flow error." };
         }
 
         private PromptPlannerResult BuildExecuteHoleDiameterCommand(PromptSession session)
@@ -421,33 +325,12 @@ namespace DFM.MCP.Analysis
                     CommandType = "RUN_HOLE_DIAMETER",
                     Payload = new HoleDiameterPromptOptions
                     {
-                        Process = session.HoleProcess.Value,   // ✅ ENUM
+                        Process = session.HoleProcess.Value,
                         MinDiameterMm = session.MinHoleDiameterMm.Value,
                         WarningDiameterMm = session.WarningHoleDiameterMm.Value
                     }
                 }
             };
-
-        }
-
-        // ======================================================
-        // HOLE DEFAULTS
-        // ======================================================
-        private static HoleDefaults GetHoleDefaults(HoleManufacturingProcess process)
-        {
-            if (process == HoleManufacturingProcess.ConventionalDrilling)
-                return new HoleDefaults(2.5, 3.0);
-
-            if (process == HoleManufacturingProcess.CncProduction)
-                return new HoleDefaults(3.0, 4.0);
-
-            if (process == HoleManufacturingProcess.ManualDrilling)
-                return new HoleDefaults(4.0, 5.0);
-
-            if (process == HoleManufacturingProcess.MicroDrilling)
-                return new HoleDefaults(0.8, 1.0);
-
-            return new HoleDefaults(3.0, 4.0);
         }
 
         // ======================================================
@@ -456,65 +339,33 @@ namespace DFM.MCP.Analysis
         private static bool TryExtractNumberMm(string text, out double value)
         {
             value = 0;
-
-            Match match = Regex.Match(text ?? "", @"(\d+([.,]\d+)?)");
-            if (!match.Success) return false;
-
-            string raw = match.Groups[1].Value.Replace(',', '.');
-
-            if (!double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out value))
-                return false;
-
-            return value > 0 && value < 1000;
+            var m = Regex.Match(text, @"(\d+([.,]\d+)?)");
+            if (!m.Success) return false;
+            return double.TryParse(m.Groups[1].Value.Replace(',', '.'),
+                NumberStyles.Float, CultureInfo.InvariantCulture, out value);
         }
 
-        private static bool IsReset(string t)
-        {
-            t = (t ?? "").ToLowerInvariant();
-            return t == "reset" || t == "clear" || t.Contains("start over");
-        }
+        private static bool IsReset(string t) => t.ToLowerInvariant().Contains("reset");
+        private static bool IsContinue(string t) => t.ToLowerInvariant().Contains("continue");
+        private static bool IsChange(string t) => t.ToLowerInvariant().Contains("change");
+        private static bool IsYes(string t) => t.ToLowerInvariant() == "yes";
+        private static bool IsGeneralAnalysisRequest(string t) => t.ToLowerInvariant().Contains("analyze");
 
-        private static bool IsContinue(string t)
+        private static HoleDefaults GetHoleDefaults(HoleManufacturingProcess p)
         {
-            t = (t ?? "").ToLowerInvariant();
-            return t == "continue" || t == "ok" || t == "okay";
-        }
-
-        private static bool IsChange(string t)
-        {
-            t = (t ?? "").ToLowerInvariant();
-            return t.Contains("change") || t.Contains("edit") || t.Contains("modify");
-        }
-
-        private static bool IsYes(string t)
-        {
-            t = (t ?? "").ToLowerInvariant();
-            return t == "yes" || t == "start" || t == "goahead" || t == "go ahead" || t == "run";
-        }
-
-        private static bool IsGeneralAnalysisRequest(string text)
-        {
-            text = (text ?? "").ToLowerInvariant();
-            return text.Contains("analyze")
-                || text.Contains("analysis")
-                || text.Contains("dfm")
-                || text.Contains("check part");
+            if (p == HoleManufacturingProcess.ConventionalDrilling) return new HoleDefaults(2.5, 3.0);
+            if (p == HoleManufacturingProcess.CncProduction) return new HoleDefaults(3.0, 4.0);
+            if (p == HoleManufacturingProcess.ManualDrilling) return new HoleDefaults(4.0, 5.0);
+            if (p == HoleManufacturingProcess.MicroDrilling) return new HoleDefaults(0.8, 1.0);
+            return new HoleDefaults(3.0, 4.0);
         }
     }
 
-    // ======================================================
-    // SUPPORT TYPES
-    // ======================================================
     internal struct HoleDefaults
     {
         public double Min;
         public double Warn;
-
-        public HoleDefaults(double min, double warn)
-        {
-            Min = min;
-            Warn = warn;
-        }
+        public HoleDefaults(double min, double warn) { Min = min; Warn = warn; }
     }
 
     public class WallThicknessPromptOptions
@@ -525,10 +376,7 @@ namespace DFM.MCP.Analysis
 
     public class HoleDiameterPromptOptions
     {
-        // Manufacturing process selected by user
         public HoleManufacturingProcess Process { get; set; }
-
-        // Rule thresholds
         public double MinDiameterMm { get; set; }
         public double WarningDiameterMm { get; set; }
     }

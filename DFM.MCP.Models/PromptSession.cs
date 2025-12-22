@@ -47,6 +47,9 @@
     {
         None,
 
+        // NEW: waiting for Yes after welcome
+        Welcome_WaitForConfirmation,
+
         // MAIN MENU
         Menu_SelectAnalysis,
 
@@ -63,6 +66,7 @@
         HoleDia_AskWarningDiameter,
         HoleDia_ReadyToExecute
     }
+
 
     public enum HoleManufacturingProcess
     {
