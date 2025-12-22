@@ -55,9 +55,9 @@ namespace DFM.MCP.Analysis
                         ReplyText =
                             "Great! Let’s get started.\n\n" +
                             "DFM Analysis List:\n\n" +
-                            "1️⃣ Wall Thickness Analysis\n" +
-                            "2️⃣ Hole Diameter Analysis\n" +
-                            "3️⃣ Hole L/D Ratio Analysis\n\n" +
+                            "1️ :  Wall Thickness Analysis\n" +
+                            "2️ :  Hole Diameter Analysis\n" +
+                            "3️ :  Hole L/D Ratio Analysis\n\n" +
                             "Please type the number (1 / 2 / 3)."
                     };
                 }
@@ -121,10 +121,10 @@ namespace DFM.MCP.Analysis
                         ReplyText =
                             "[DFM] Hole Diameter Analysis selected.\n\n" +
                             "Select manufacturing process:\n" +
-                            "1️⃣ Conventional drilling\n" +
-                            "2️⃣ CNC production\n" +
-                            "3️⃣ Manual drilling\n" +
-                            "4️⃣ Micro drilling (special)\n\n" +
+                            "1️: Conventional drilling\n" +
+                            "2️: CNC production\n" +
+                            "3️: Manual drilling\n" +
+                            "4️: Micro drilling (special)\n\n" +
                             "Please type the number (1 / 2 / 3 / 4)."
                     };
                 }
