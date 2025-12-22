@@ -1,7 +1,7 @@
 ﻿<Window x:Class="DFM.MCP.UI.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Design Intelligence System (DIS)"
+        Title="Metric Master – Design for Manufacturing"
         Height="450" Width="800"
         Background="#000000"
         WindowStyle="None"
@@ -45,11 +45,11 @@
                             Click="MinButton_Click" />
 
                     <!-- Title text -->
-                    <TextBlock Text="Design Intelligence System (DIS)"
+                    <TextBlock Text="Metric Master – Design for Manufacturing"
                                VerticalAlignment="Center"
                                Foreground="#00FF5F"
                                FontFamily="Consolas"
-                               FontSize="14"
+                               FontSize="20"
                                Margin="4,0,0,0" />
                 </DockPanel>
             </Border>
