@@ -9,11 +9,20 @@ namespace DFM.MCP.Catia
 {
     public class HoleDiameterAnalyzer
     {
-        private const double MinDiameter = 2.0; // mm (change later)
+        private readonly double _minDiameterMm;
+        private readonly double _warningDiameterMm;
+
+        // ✅ Constructor receives rules (from Prompt → MCP)
+        public HoleDiameterAnalyzer(double minDiameterMm, double warningDiameterMm)
+        {
+            _minDiameterMm = minDiameterMm;
+            _warningDiameterMm = warningDiameterMm;
+        }
 
         public List<DfmResultItem> Analyze(Application catiaApp)
         {
-            if (catiaApp == null) throw new ArgumentNullException(nameof(catiaApp));
+            if (catiaApp == null)
+                throw new ArgumentNullException(nameof(catiaApp));
 
             var results = new List<DfmResultItem>();
 
@@ -21,10 +30,10 @@ namespace DFM.MCP.Catia
                 ?? throw new InvalidOperationException("Active document is not a CATPart.");
 
             Part part = partDoc.Part;
-
             Bodies bodies = part.Bodies;
+
             if (bodies == null || bodies.Count < 1)
-                throw new InvalidOperationException("No bodies found.");
+                return results;
 
             Body mainBody = bodies.Item(1);
             Shapes shapes = mainBody.Shapes;
@@ -46,19 +55,37 @@ namespace DFM.MCP.Catia
                     continue;
                 }
 
-                if (diameter >= MinDiameter)
-                    continue;
+                string holeName = hole.get_Name();
 
-                string name = hole.get_Name(); // ✅ confirmed by you
-
-                results.Add(new DfmResultItem
+                // 🔴 ERROR – below minimum
+                if (diameter < _minDiameterMm)
                 {
-                    RuleName = "HoleDiameter",
-                    Severity = "Warning",
-                    Message = $"Hole diameter {diameter:F2} mm is below minimum {MinDiameter:F2} mm",
-                    TargetType = "Hole",
-                    TargetName = name
-                });
+                    results.Add(new DfmResultItem
+                    {
+                        RuleName = "HoleDiameter",
+                        Severity = "Error",
+                        Message =
+                            $"Hole diameter {diameter:0.##} mm is below minimum {_minDiameterMm:0.##} mm",
+                        TargetType = "Hole",
+                        TargetName = holeName
+                    });
+
+                    continue;
+                }
+
+                // ⚠️ WARNING – between min and warning
+                if (diameter < _warningDiameterMm)
+                {
+                    results.Add(new DfmResultItem
+                    {
+                        RuleName = "HoleDiameter",
+                        Severity = "Warning",
+                        Message =
+                            $"Hole diameter {diameter:0.##} mm is below warning {_warningDiameterMm:0.##} mm",
+                        TargetType = "Hole",
+                        TargetName = holeName
+                    });
+                }
             }
 
             return results;

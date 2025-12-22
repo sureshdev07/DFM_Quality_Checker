@@ -43,6 +43,7 @@
   <ItemGroup>
     <Compile Include="DfmInsightEngine.cs" />
     <Compile Include="DfmInsightReport.cs" />
+    <Compile Include="DfmResultFormatter.cs" />
     <Compile Include="PromptPlannerResult.cs" />
     <Compile Include="PromptToCommandPlanner.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />

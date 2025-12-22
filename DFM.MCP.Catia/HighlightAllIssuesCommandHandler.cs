@@ -43,55 +43,50 @@ namespace DFM.MCP.Catia
                 };
             }
 
-            var part = partDoc.Part;
-            var bodies = part.Bodies;
-            if (bodies == null || bodies.Count == 0)
-            {
-                return new McpResult
-                {
-                    Success = false,
-                    Message = "No bodies found."
-                };
-            }
-
-            var mainBody = bodies.Item(1);
-            var shapes = mainBody.Shapes;
-
-            var sel = partDoc.Selection;
+            Part part = partDoc.Part;
+            Selection sel = partDoc.Selection;
             sel.Clear();
+
+            int highlightedCount = 0;
 
             foreach (var issue in issues)
             {
                 if (string.IsNullOrWhiteSpace(issue.TargetName))
                     continue;
 
-                for (int i = 1; i <= shapes.Count; i++)
+                try
                 {
-                    var shape = shapes.Item(i);
-
-                    if (shape.get_Name() == issue.TargetName)
+                    // ✅ Fast + robust lookup
+                    var obj = part.FindObjectByName(issue.TargetName);
+                    if (obj != null)
                     {
-                        try
-                        {
-                            sel.Add(shape);
-                        }
-                        catch { }
-                        break;
+                        sel.Add(obj);
+                        highlightedCount++;
                     }
+                }
+                catch
+                {
+                    // Ignore single failure
                 }
             }
 
-            // Apply color ONCE
-            try
+            if (sel.Count > 0)
             {
-                sel.VisProperties.SetRealColor(255, 0, 0, 1);
+                try
+                {
+                    // Red color
+                    sel.VisProperties.SetRealColor(255, 0, 0, 1);
+                }
+                catch
+                {
+                    // Ignore visualization failure
+                }
             }
-            catch { }
 
             return new McpResult
             {
-                Success = true,
-                Message = $"Highlighted {issues.Count} issues."
+                Success = highlightedCount > 0,
+                Message = $"Highlighted {highlightedCount} issue(s)."
             };
         }
     }

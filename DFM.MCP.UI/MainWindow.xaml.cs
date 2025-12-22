@@ -184,73 +184,95 @@ namespace DFM.MCP.UI
         private void UpdateResultTextWithInsights()
         {
             var activeIssues = GetActiveIssues();
-            var idx = GetActiveIndex();
+
+            // ===============================
+            // HOLE DIAMETER → CLEAN SUMMARY
+            // ===============================
+            if (_activeMode == "HOLE")
+            {
+                var sb = new StringBuilder();
+
+                sb.AppendLine("Hole Diameter Analysis");
+                sb.AppendLine($"Issues Found: {activeIssues.Count}");
+                sb.AppendLine();
+
+                if (activeIssues.Count == 0)
+                {
+                    sb.AppendLine("No violations found.");
+                }
+                else
+                {
+                    sb.AppendLine("Violations:");
+                    foreach (var issue in activeIssues)
+                    {
+                        // Extract only the actual diameter value
+                        string diameter = ExtractFirstMmValue(issue.Message);
+                        sb.AppendLine($"• {issue.TargetName} → {diameter}");
+                    }
+                }
+
+                ResponseTextBox.Text = sb.ToString();
+                return; // 🔑 stop here (do NOT fall into wall logic)
+            }
+
+            // ===============================
+            // WALL + L/D → EXISTING LOGIC
+            // ===============================
+            var report = _insightEngine.GenerateReport(activeIssues);
+            var text = new StringBuilder();
+
             var title = GetActiveTitle();
 
-            var report = _insightEngine.GenerateReport(activeIssues);
-
-            var sb = new StringBuilder();
-
-            sb.AppendLine($"{title} Analysis");
-            sb.AppendLine($"Issues Found: {activeIssues.Count}");
-            sb.AppendLine($"DFM Score: {report.Score}/100");
-            sb.AppendLine($"Risk Level: {report.RiskLevel}");
+            text.AppendLine($"{title} Analysis");
+            text.AppendLine($"Issues Found: {activeIssues.Count}");
+            text.AppendLine($"DFM Score: {report.Score}/100");
+            text.AppendLine($"Risk Level: {report.RiskLevel}");
 
             if (report.RuleCounts?.Count > 0)
             {
-                sb.AppendLine("\nRule Breakdown:");
+                text.AppendLine("\nRule Breakdown:");
                 foreach (var kv in report.RuleCounts)
-                    sb.AppendLine($"• {kv.Key}: {kv.Value}");
+                    text.AppendLine($"• {kv.Key}: {kv.Value}");
             }
 
             if (report.Insights?.Count > 0)
             {
-                sb.AppendLine("\nInsights:");
+                text.AppendLine("\nInsights:");
                 foreach (var i in report.Insights.Take(3))
-                    sb.AppendLine($"• {i}");
+                    text.AppendLine($"• {i}");
             }
 
             if (report.Suggestions?.Count > 0)
             {
-                sb.AppendLine("\nSuggestions:");
+                text.AppendLine("\nSuggestions:");
                 foreach (var s in report.Suggestions.Take(3))
-                    sb.AppendLine($"• {s}");
+                    text.AppendLine($"• {s}");
             }
 
             if (activeIssues.Count > 0)
             {
-                sb.AppendLine();
-                sb.AppendLine("Violations:");
+                text.AppendLine("\nViolations:");
                 foreach (var issue in activeIssues.Take(5))
-                    sb.AppendLine($"• {issue.Message}");
+                    text.AppendLine($"• {issue.Message}");
             }
 
-
-            //if (activeIssues.Count > 0 && idx >= 0 && idx < activeIssues.Count)
-            //{
-            //    sb.AppendLine($"\nIssue {idx + 1}/{activeIssues.Count}:");
-            //    sb.AppendLine(activeIssues[idx].Message);
-            //}
-
-            ResponseTextBox.Text = sb.ToString();
-
+            ResponseTextBox.Text = text.ToString();
         }
 
-        // ================= HIGHLIGHT =================
-        //private void HighlightCurrentIssue()
-        //{
-        //    var issues = GetActiveIssues();
-        //    var idx = GetActiveIndex();
 
-        //    if (issues.Count == 0 || idx < 0 || idx >= issues.Count)
-        //        return;
+        private string ExtractFirstMmValue(string message)
+        {
+            // Example:
+            // "Hole diameter 1.9 mm is below minimum 2.5 mm"
+            // → "1.9 mm"
 
-        //    _router.Route(new McpCommand
-        //    {
-        //        CommandType = "HIGHLIGHT_ISSUE",
-        //        Payload = issues[idx]
-        //    });
-        //}
+            var match = System.Text.RegularExpressions.Regex.Match(
+                message,
+                @"(\d+(\.\d+)?)\s*mm");
+
+            return match.Success ? $"{match.Groups[1].Value} mm" : message;
+        }
+
 
         private void HighlightAllIssues()
         {
